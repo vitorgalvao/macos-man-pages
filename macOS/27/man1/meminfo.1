@@ -37,6 +37,10 @@ DESCRIPTION
                          that are normally excluded from the breakdown (e.g.
                          Purgeable, Shared cache).  MTE-related metrics are
                          also included regardless of hardware capability.
+                         This implies --zones, and so is likewise subject to
+                         its root requirement: without privilege, meminfo
+                         prints a warning and shows the aggregate Zones total
+                         instead of the per-zone rows.
 
      --quiet             Suppress summary output to stdout.  Useful when only
                          CSV or perfdata output is desired.
@@ -124,9 +128,8 @@ MEMORY CATEGORIES
      Wired             Memory that cannot be paged out or compressed (kernel
                        data structures, IOSurfaces, etc.).  Individual kernel
                        allocation sites are listed as indented subcategories.
-                       Gathering them requires root privileges or the
-                       com.apple.private.memoryinfo entitlement; without them
-                       only the category total is shown.
+                       Expanding the aggregate Zones row into per-zone detail
+                       additionally requires root (see --zones).
 
      Static carveouts  Memory reserved at boot time by the kernel.  Individual
                        carveout regions from the device tree are listed as
@@ -168,8 +171,8 @@ EXIT STATUS
      The meminfo utility exits 0 on success, and >0 if an error occurs.
 
 EXAMPLES
-     Display a one-shot breakdown (wired sites require root):
-           # meminfo
+     Display a one-shot breakdown:
+           $ meminfo
 
      Show only the physical-memory summary and swap:
            $ meminfo --summary
@@ -177,7 +180,8 @@ EXAMPLES
      Expand wired zones into individual rows:
            # meminfo --zones
 
-     Show everything, including hidden and overlapping subtotals:
+     Show everything, including hidden and overlapping subtotals (per-zone
+     rows require root):
            # meminfo --all
 
      Sample every 2 seconds, stop after 10 samples, output as CSV:
@@ -187,6 +191,6 @@ EXAMPLES
            $ meminfo --csv /tmp/mem.csv --interval 0.5 --duration 60
 
 SEE ALSO
-     memory_pressure(1), top(1), vm_stat(1), zprint(1)
+     footprint(1), memory_pressure(1), top(1), vm_stat(1), zprint(1)
 
- macOS 27.0                    March 13, 2026                      MEMINFO(1)
+ macOS 27.2                    March 13, 2026                      MEMINFO(1)

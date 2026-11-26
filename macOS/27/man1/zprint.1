@@ -4,7 +4,7 @@ NAME
      zprint – show information about kernel zones
 
 SYNOPSIS
-     zprint [-cdhlLstw] [name]
+     zprint [-cCdhHlLsStTwW] [-k | -kt | -kd] [name]
 
 DESCRIPTION
      zprint displays data about Mach zones (allocation buckets).  By default,
@@ -16,10 +16,11 @@ DESCRIPTION
 
      -c         (Default) zprint prints zone info in columns.  Long zone names
                 are truncated with ‘$’, and spaces are replaced with ‘.’, to
-                allow for sorting by column.  Pageable and collectible zones
-                are shown with ‘P’ and ‘C’ on the far right, respectively.
-                Zones with preposterously large maximum sizes are shown with
-                ‘----’ in the max size and max num elts fields.
+                allow for sorting by column.  Exhaustible and collectable
+                zones are shown with ‘X’ and ‘C’ on the far right,
+                respectively.  Zones with preposterously large maximum sizes
+                are shown with ‘-------’ in the max size and max num elts
+                fields.
 
      -d         Display deltas over time, showing any zones that have achieved
                 a new maximum current allocation size during the interval.  If
@@ -27,9 +28,19 @@ DESCRIPTION
                 in question, it will also display the deltas if the total
                 allocations have doubled.
 
-     -h         (Default) Shows headings for the columns printed with the -c
-                option.  It may be useful to override this option when sorting
-                by column.
+     -h         Print a usage message and exit.
+
+     -H         Hide the column headings printed with the -c option.  It may
+                be useful to specify this option when sorting by column.
+
+     -k         Coalesce every kalloc zone of a given size class into a single
+                ‘kalloc.<size>’ row.
+
+     -kt        Coalesce only the kalloc type, kext, shared data and early
+                zones into the default zone of each size class.
+
+     -kd        Coalesce only the kalloc data and shared data zones into the
+                default zone of each size class.
 
      -l         (Default) Show all wired memory information after the zone
                 information.
@@ -46,14 +57,18 @@ DESCRIPTION
      -w         For each zone, zprint calculates how much space is allocated
                 but not currently in use, the space wasted by the zone.
 
-     Any option (including default options) can be overridden by specifying
-     the option in upper-case; for example, -C overrides the default option
-     -c.
+     The ‘max size’ and ‘max #elts’ columns show the highest value the zone
+     has reached so far.  In some kernel configurations these values may be
+     reset at runtime.
+
+     The -c, -l, -s, -t and -w options can each be turned back off by
+     specifying the same letter in upper-case; for example, -C overrides the
+     default option -c.  The remaining options have no upper-case counterpart.
 
 DIAGNOSTICS
      The zprint utility exits 0 on success, and >0 if an error occurs.
 
 SEE ALSO
-     ioclasscount(1), lskq(1), lsmp(1)
+     lskq(1), lsmp(1), ioclasscount(8)
 
 macOS                             May 2, 2016                        ZPRINT(1)

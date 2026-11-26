@@ -136,6 +136,15 @@ VERBS
                 partition was found on your disk.   Additionally, all Secure
                 Token users must contain valid passwords.
 
+                When -outputplist is specified, fdesetup validates that the
+                recovery key can be written safely to the requested output
+                path before starting encryption.  If the path parent is
+                missing, any component is a symbolic link, the pre-existing
+                target is not a plain root-owned regular file with a single
+                hard link, or the target is marked immutable (uchg/schg),
+                enablement is refused before any disk state is changed and the
+                tool exits with status 38.  FileVault remains off.
+
      disable    [-verbose]
                 Disables FileVault.
 
@@ -166,6 +175,17 @@ VERBS
                 volumes the -key option can be used to unlock FileVault.
                 More information on this is described elsewhere in this
                 document.
+
+                When rotating the personal recovery key with -outputplist,
+                fdesetup first validates that the new key can be written
+                safely to the requested path (parent directory must exist, no
+                component may be a symbolic link, and any pre-existing target
+                must be a plain root-owned regular file with a single hard
+                link and no immutable flags set).  If preflight fails,
+                rotation is refused, the existing personal recovery key
+                remains valid, and the tool exits with status 38.  This
+                preserves the caller's ability to recover the volume when the
+                escrow destination is misconfigured or under attack.
 
      removerecovery -personal -user | -institutional [[-key
                 path_to_keychain_file] | [-inputplist]] [-verbose]
@@ -224,9 +244,25 @@ VERBS
 
 OPTIONS
      -defer file_path
-             Defer enabling FileVault until the user password is obtained, and
-             recovery key and system information will be written to the file
-             path.
+             Defer enabling FileVault until the user password is obtained.
+             The recovery key and system information will be written to
+             file_path once enablement completes, as a root-owned file with
+             mode 0600.
+
+             The parent directory of file_path must exist before invoking
+             fdesetup; fdesetup does not create parent directories.  If any
+             component of file_path is a symbolic link, fdesetup refuses the
+             operation.  If a file already exists at file_path, it is replaced
+             only when it is a plain regular file owned by root with a single
+             hard link; otherwise the operation is refused.  Refusals are
+             reported on standard error, cause exit status 38, and (when
+             managed preferences permit) surface the recovery key to standard
+             output so the operator can still record it.
+
+             Immutable flags (uchg/schg) on a pre-existing target are treated
+             as a preflight failure and reported by name on standard error;
+             clear them with sudo chflags nouchg noschg file_path if the
+             overwrite is intentional.
 
      -user user_shortname
              Short user name.
@@ -260,6 +296,19 @@ OPTIONS
              avoid writing this file to a persistent location since it may
              pose additional security risk, and at the very least, securely
              remove the file as soon as possible.
+
+             When fdesetup writes recovery information to a file path (as
+             opposed to standard output), the parent directory must exist, no
+             component may be a symbolic link, and any pre-existing target
+             must be a root-owned regular file with a single hard link.
+             Violations exit with status 38 and, when managed preferences
+             permit, surface the recovery key on standard output as a
+             fallback.
+
+             Immutable flags (uchg/schg) on a pre-existing target are treated
+             as a preflight failure and reported by name on standard error;
+             clear them with sudo chflags nouchg noschg followed by the target
+             path if the overwrite is intentional.
 
      -keychain
              Use the institutional recovery key stored in
@@ -358,10 +407,26 @@ DEFERRED ENABLEMENT
 
      As recovery key information is not generated until the user password is
      obtained, the -defer option requires a path where this information will
-     be written to. The property list file will be created as a root-only
-     readable file and should be placed in a secure location.  You can use the
-     showdeferralinfo command to view the current deferral configuration
-     information.
+     be written to.  The parent directory of this path must already exist;
+     fdesetup does not create it.  The property list file will be created as a
+     root-only readable file (mode 0600, owned by root:wheel) and should be
+     placed in a secure location.
+
+     A pre-existing file at the deferral path that is not root-owned (for
+     example, one left behind by a previous run under a different account, or
+     restored from backup), that is a symbolic link or other special file,
+     that is hard-linked to another location, or that has immutable flags
+     (uchg/schg) set will cause the eventual FileVault enablement to be
+     refused with exit status 38 and reported on standard error.  The deferral
+     configuration itself is written normally when the -defer command is
+     invoked, but when the designated user subsequently attempts to enable,
+     encryption will not begin until the path can be safely written.  When
+     managed preferences permit, the recovery key is surfaced to standard
+     output as a fallback in the rare case that the failure is only detected
+     after key generation.
+
+     You can use the showdeferralinfo command to view the current deferral
+     configuration information.
 
      Options that can be used in conjunction with the -defer option include:
      -keychain, -certificate, -forcerestart, -forceatlogin, -dontaskatlogout,
@@ -514,6 +579,18 @@ AUTHORIZATION POLICY
                           key will still be written to the defer plist file
                           for escrow purposes.
 
+                          This preference is also honored by the write-failure
+                          fallback path.  If fdesetup successfully rotates or
+                          generates a recovery key but cannot write it to the
+                          requested -outputplist or -defer path, it would
+                          normally print the key to standard output so the
+                          operator can still record it.  When this preference
+                          is forced to false, that fallback print is
+                          suppressed; the tool exits with status 38 and the
+                          rotated key is unrecoverable from this run.  Sites
+                          forcing this preference off should ensure the escrow
+                          path is reliably writable to avoid losing keys.
+
 EXAMPLES
      fdesetup enable
               Enable FileVault after prompting for an OpenDirectory user name
@@ -646,6 +723,24 @@ EXIT STATUS
 
      37                 One or more users have a blank password.   FileVault
                         cannot be enabled.
+
+     38                 Recovery key was generated but could not be written to
+                        the requested output path, or (for enable and
+                        changerecovery -personal) preflight refused the
+                        operation before any state was changed.  The parent
+                        directory may be missing, a component of the path may
+                        be a symbolic link, the pre-existing target may not be
+                        a plain root-owned file with a single hard link, the
+                        target may have immutable flags set (uchg/schg), or
+                        the filesystem may be full or read-only.  For enable,
+                        FileVault remains off; for changerecovery -personal,
+                        the previous personal recovery key remains valid.
+                        When managed preferences permit and the failure was
+                        detected after key generation, the recovery key was
+                        surfaced to standard output as a last-resort fallback;
+                        when they do not, the key is unrecoverable from this
+                        run.  Re-run against a writable, root-owned parent
+                        directory that is not a symbolic link.
 
      99                 Internal error.
 

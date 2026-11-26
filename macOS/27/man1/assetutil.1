@@ -22,12 +22,20 @@ DESCRIPTION
      parameters must all be present in the subsequent set of parmeters. (IE
      the count must match)
 
+     assetutil always thins in application mode, that is, to a single
+     scale/idiom/performance/memory class. It has no framework mode. Use
+     carutil(1) if framework mode thinning, image or layer stack extraction,
+     or the lower level storage inspection options are needed.
+
 THINNING PARAMETERS
      Generate a resulting car file based on these parameters.
 
      -i, --idiom idiom
               Keep all assets that have idiom that is given on the command
-              line. Can be one of universal/phone/pad/tv/car/watch/vision.
+              line. Can be one of
+              universal/phone/pad/tv/car/watch/marketing/mac/vision, matched
+              case insensitively.  reality is accepted as a deprecated alias
+              for vision.
 
      -t, --subtype integer
               Subtype to keep (integer).
@@ -43,7 +51,9 @@ THINNING PARAMETERS
      -p, --display-gamut gamut
               Keep all assets that have the display gamut that is given on the
               command line, present display gamuts will not be removed if
-              there is no fall back available. Can be one of srgb/p3/all.
+              there is no fall back available. Can be one of
+              srgb/p3/rec2020/all, matched case insensitively.  all keeps
+              every display gamut present in the file.
 
      -h, --hostedidioms idiomlist
               Process the hosted idioms list, this is a list of the idioms
@@ -72,23 +82,33 @@ OUTPUT PARAMETERS
      No thinning is performed when these parameters are given.  The thinning
      parameters can be passed here to narrow down the output.
 
+     The name argument of -I is optional, and so must be attached to the
+     option rather than separated from it by a space:
+           assetutil -IAppIcon Assets.car
+           assetutil --info=AppIcon Assets.car
+     Writing ‘assetutil -I AppIcon Assets.car’ does not work: the name is
+     taken as a second file operand and assetutil prints its usage and exits
+     1.
+
      -I, --info [name]
               Produce a JSON description of the asset catalog object with the
-              given name to --output directory if given or to stdout if no
-              output path given. If no name is provided, report on the
-              contents of the entire car file.
+              given name, written to the -o --output file if given or to
+              stdout if no output path is given. If no name is provided,
+              report on the contents of the entire car file.  If a name is
+              given and no object in the file matches it, assetutil exits 2.
 
      -c, --main-contents path
-              Main Assets.car file used to supply the names of the assets to
-              the -I (--info) and the dump options -d (--dump) and -D (--dump-
-              stack).
+              Main Assets.car file used to supply the names of the assets.
+              Honoured by -I (--info), -T, -L and -n.
 
      -T, --compare-thinning parameters
               Compare thinning attributes. The parameters are given as
               ´scale=2:idiom=phone:hostedidioms=watch,car:memory=2:graphicsclass=MTL1,2/scale=2:idiom=phone:memory=1:graphicsclass=MTL2,2´.
               Will print to stdout if the file was thinned with the above
               thinning attributes, would the same Asset file result in both
-              cases.
+              cases.  The thinning selector options cannot be combined with
+              this option; giving any of them fails with ‘too many parameters
+              given to compare’.
 
      -L, --compare-thinning-batch path
               Compare thinning attributes specified in a JSON file in batch.
@@ -99,19 +119,44 @@ GENERAL PARAMETERS
               overwritten.
 
      -V, --version
-              Version information for assetutil.
+              Version information for assetutil.  This is written to stderr.
 
      -U, --update-bitmap
               Update the bitmap index of inputfile.
 
      -n, --preserve-assets-named names
               Given a comma separated list of names, any assets in the car
-              file that match one of the given names are preserved. Names are
-              compared case insensitively. Uses the -o --output file to save
-              the resulting .car file.
+              file that match one of the given names are preserved, and every
+              other asset is removed. An asset matches when its rendition name
+              has one of the given names as a prefix, compared case
+              sensitively, so ‘App Icon’ preserves ‘App Icon/Back/Content’ and
+              the rest of that layer stack. Uses the -o --output file to save
+              the resulting .car file, or rewrites the input file in place if
+              no output file is given.
 
      -Z, --validate-file
               Validate that the file is valid (structurally/renditions are
               accessible and loadable) (exit 2 if bad, 0 if okay).
 
-Darwin                          April 19, 2026                    assetutil(1)
+     Only one operation is performed per invocation. If more than one of the
+     options above is given, assetutil silently runs the first one it
+     recognises and ignores the rest, so combinations such as -I together with
+     -Z do not do both.
+
+EXIT STATUS
+     0   The requested operation succeeded.
+
+     1   The operation failed. The input is not a readable asset catalog, an
+         option value could not be parsed, an unknown option was given, or the
+         number of file operands was not exactly one.  assetutil describes the
+         failure on stderr, and prints its usage for the malformed command
+         line cases.
+
+     2   The requested check completed and the answer was negative. This is
+         not a failure of assetutil itself.  -Z reports a bad file this way,
+         and -I reports that the requested name is not in the file.
+
+SEE ALSO
+     carutil(1)
+
+Darwin                          August 6, 2026                    assetutil(1)

@@ -1,16 +1,20 @@
 FM(1)                       General Commands Manual                      FM(1)
 
 NAME
-     fm – command-line interface for Apple Foundation Models
+     fm – command-line interface for Foundation Models
 
 SYNOPSIS
      fm [-h] command [options]
 
 DESCRIPTION
-     fm is a command-line interface for Apple Foundation Models. It generates
-     responses from Apple's on-device language model, counts tokens, generates
-     JSON generation schemas, checks model availability, and hosts a Chat
-     Completions API server.
+     fm is a command-line interface for Foundation Models. It generates
+     responses from Apple's on-device and Private Cloud Compute language
+     models, counts tokens, generates JSON generation schemas, checks model
+     availability and quota usage, and hosts a Chat Completions API server.
+
+     By default every command uses the on-device system model. Pass --model
+     pcc to run against the Apple Foundation Model on Private Cloud Compute
+     instead.
 
      Run 'fm <command> --help' for detailed help on an individual command.
 
@@ -27,8 +31,12 @@ COMMANDS
 
      serve   Start a Chat Completions API server for Foundation Models.
 
-     available
-             Check model availability.
+     models  Check model availability.
+
+     quota-usage
+             Check model quota usage.
+
+     config  View and edit the CLI configuration.
 
      license
              Show and agree to the Legal Notice & Terms.
@@ -36,9 +44,22 @@ COMMANDS
 MODELS
      system  On-device Apple Foundation Model (default).
 
+     pcc     Apple Foundation Model on Private Cloud Compute.
+
 GLOBAL OPTIONS
      -m, --model <model>
-             Model to use: system (default).
+             Model to use: system, pcc, or a model served by --model-provider
+             (default: system).
+
+     --model-provider <model provider>
+             Chat Completions model provider to use: a name configured with fm
+             config, or a base URL (e.g. http://host:port/v1). Accepted by
+             respond, chat, serve, and models.
+
+     --model-provider-header <header>
+             Extra request header sent to --model-provider, as 'Name: Value'.
+             Repeatable; overrides a header stored with a configured model
+             provider.
 
      -h, --help
              Show help information.
@@ -94,6 +115,26 @@ CHAT OPTIONS
      --set-default-model <model>
              Persist <model> as the default for future fm chat sessions.
 
+     --set-ax-screen-reader
+             Persist screen reader mode for future fm chat sessions. Can be
+             combined with --set-default-model; both are written in one
+             update.
+
+     --set-no-ax-screen-reader
+             Stop rendering for a screen reader in future fm chat sessions.
+             Mutually exclusive with --set-ax-screen-reader.
+
+     --set-ax-bell <bool>
+             Persist whether screen reader mode rings the terminal bell when a
+             turn taking more than three seconds finishes. On unless set to
+             false. The terminal decides whether a bell is audible, visual, or
+             silent.
+
+     --[no-]ax-screen-reader
+             Render output for a screen reader: plain lines, with no animation
+             or cursor redrawing. Overrides the axScreenReader setting in
+             ~/.fm/config.json.
+
 COUNT-TOKENS OPTIONS
      --transcript <file>
              Path to a saved transcript to count. Its turns are counted as a
@@ -114,6 +155,26 @@ SERVE OPTIONS
      --socket <path>
              Unix domain socket path (socket mode).
 
+     --model-provider <model provider>
+             Chat Completions model provider (name or base URL) that request
+             models other than system/pcc are routed to. GET /v1/models then
+             lists the built-in models alongside the model provider's.
+
+     --model-provider-header <header>
+             Extra model provider request header, as 'Name: Value'.
+             Repeatable.
+
+CONFIG
+     fm config reads and writes ~/.fm/config.json. Manage named model
+     providers with add and remove, set defaults with set, look up one value
+     with get, and inspect the whole configuration with list or path.
+
+     Use 'fm config add model-provider <name> <url>' to store a model provider
+     (optionally with --model-provider-header), 'fm config set
+     default-model-provider <name-or-url>' and 'fm config set default-model
+     <name>' to set the defaults, 'fm config get <key>' to look up one value,
+     and 'fm config list' or 'fm config path' to inspect the configuration.
+
 SCHEMA
      fm schema object generates a JSON generation schema for an object type.
      Each --string, --integer, --double, or --boolean starts a new property;
@@ -123,10 +184,10 @@ SCHEMA
      fm schema object --help documents the full property-declaration syntax.
 
 LICENSE
-     The first time you run fm you must agree to the Apple Foundation Models
-     CLI Legal Notice & Terms. fm displays them and asks whether you agree;
-     answer 'yes' or 'y' to agree. Any other response disagrees and fm exits
-     with status 69 without running the command.
+     The first time you run fm you must agree to the Foundation Models CLI
+     Legal Notice & Terms. fm displays them and asks whether you agree; answer
+     'yes' or 'y' to agree. Any other response disagrees and fm exits with
+     status 69 without running the command.
 
      fm license is the one command that is never gated, since it is how you
      review the terms and agree to them.
@@ -143,20 +204,22 @@ FILES
              Saved chat sessions and transcripts.
 
      ~/.fm/config.json
-             Per-user settings, including the default model.
+             Per-user settings: the default model, the default model provider,
+             whether chat renders for a screen reader, whether completion bell
+             is active, and configured Chat Completions model providers.
 
 EXAMPLES
      Generate a response with the on-device model:
 
            fm respond 'What is Swift?'
 
-     Stream a response as it is generated:
+     Stream a response from Private Cloud Compute:
 
-           fm respond --stream 'Summarize this article'
+           fm respond --model pcc --stream 'Summarize this article'
 
      Start an interactive chat with custom instructions:
 
-           fm chat --instructions 'You are a coding assistant'
+           fm chat --instructions 'You are a funny comedian'
 
      Count the tokens in a prompt:
 
@@ -165,6 +228,14 @@ EXAMPLES
      Generate a JSON schema for an object type:
 
            fm schema object --name Person --string name --int age
+
+     Respond using a Chat Completions model provider:
+
+           fm respond --model-provider http://localhost:1976/api/v1 --model <model> 'Hi'
+
+     Store a default model provider and model, then use them with no flags:
+
+           fm config set default-model-provider local && fm config set default-model <model>
 
 SEE ALSO
      Foundation Models framework documentation:

@@ -196,6 +196,15 @@ XML PROPERTY LIST KEYS
      throttled to conserve system resources. The use of this key implicitly
      implies RunAtLoad, causing launchd to speculatively launch the job.
 
+           AfterInitialDemand <boolean>
+           If true, the job will not be kept alive (i.e. KeepAlive conditions
+           will not be evaluated) until after the first time it is launched
+           for some other reason, such as demand or RunAtLoad.  The default is
+           false.
+
+           NOTE: The exception is PathState, which is not affected by this key
+           and will still cause the job to launch and be kept alive.
+
            SuccessfulExit <boolean>
            If true, the job will be restarted as long as the program exits and
            with an exit status of zero.  If false, the job will be restarted
