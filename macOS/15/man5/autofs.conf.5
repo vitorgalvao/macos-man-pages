@@ -57,6 +57,11 @@ DESCRIPTION
              TRUE or FALSE; if TRUE, automountd(8) will force all mounts to
              have the "nosuid" mount option set.
 
+     AUTOMOUNTD_NODEV
+             TRUE or FALSE; if TRUE, automountd(8) will force all mounts to
+             have the "nodev" mount option set, preventing device nodes on
+             automounted file systems from being used.  The default is TRUE.
+
      AUTOMOUNTD_ENV
              A string of the form
                    name=value
